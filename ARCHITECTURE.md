@@ -4,7 +4,7 @@
 
 Tomato Dispatch is a TypeScript/Fastify API with a separate BullMQ worker. PostgreSQL is the source of truth for actors, orders, payments, offers, and assignments. Redis provides rider geospatial/online state and backs the dispatch queue. Azure OpenAI is an optional dependency for support responses.
 
-## Runtime components
+## Runtime componentss
 
 - **API (`src/server.ts`, `src/app.ts`)** — Registers REST routes, JWT auth, request validation, Swagger/OpenAPI at `/docs`, and `/health`. It listens on the configured port (3000 by default) and runs database migrations at startup.
 - **Dispatch worker (`src/worker.ts`)** — Consumes BullMQ jobs with concurrency 20. It publishes pending outbox entries every second, sweeps expired offers every five seconds, and handles dispatch and offer-timeout jobs.
