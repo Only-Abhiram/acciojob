@@ -27,6 +27,26 @@ Run `npm test` for unit tests and `npm run test:integration` for PostgreSQL/Redi
 
 To manually exercise the API, set `ENABLE_EVAL_ACTORS=true`, start the API and worker, then run `npm run test:manual` in another terminal. Configure Azure variables below for the support check. The script prints each check and tests idempotency, legal order transitions, signed payment replay, and support grounding. It creates test actors and orders in the local database.
 
+## Evaluation API contract
+
+OpenAPI documentation is served at `GET /docs`; `GET /health` is the health check. Authenticated routes require `Authorization: Bearer <JWT>`.
+
+- `POST /api/orders` creates an order. Send `Idempotency-Key` and a JSON body containing `restaurant_id`, `total`, and optional `delivery: { "lat": number, "lng": number }`.
+- Order responses include `id`, `status`, and `total`. `POST /api/orders/:id/status` changes the order status; `GET /api/orders/:id` returns order details; `GET /api/orders/:id/track` streams Server-Sent Events.
+- `POST /api/riders/:id/location` updates a rider location; `GET /api/riders/:id/offers` returns `{"offers":[{"offer_id":"...","order_id":"..."}]}`; `POST /api/riders/:id/offers/:offerId/accept` accepts an offer.
+- `POST /api/eval/actors` is a test hook enabled by `ENABLE_EVAL_ACTORS=true`. Example request:
+
+  ```json
+  {"riders":1,"restaurants":1,"customers":1,"near":{"lat":37.77,"lng":-122.42},"rider_capacity":2}
+  ```
+
+  It returns `riders`, `restaurants`, and `customers` arrays of `{ "id", "token" }` objects; rider objects also include `capacity`.
+- `POST /api/payments/webhook` accepts `{"id":"...","type":"payment.succeeded","data":{"order_id":"<uuid>","amount":number}}`. Sign the exact raw request body with HMAC-SHA256 using `"<unix timestamp>.<raw body>"` and send `X-Signature: t=<unix timestamp>,v1=<hex digest>`. Use `PAYMENT_WEBHOOK_SECRET=whsec_aiopen_r2_test` only for the evaluation setup; use a private secret elsewhere.
+
+## Public EC2 deployment
+
+For an Ubuntu EC2 deployment, point the `api` DNS A record at the instance's Elastic IP and configure Nginx with Certbot to terminate HTTPS and proxy to the app on port 3000. Allow inbound ports 80 and 443; after HTTPS works, remove public access to port 3000. Once DNS and TLS are configured, the evaluation URLs are `https://api.abhiram.lol/health` and `https://api.abhiram.lol/docs`.
+
 ## API notes
 
 All authenticated routes use `Authorization: Bearer <JWT>`. Tokens for test actors are returned by `POST /api/eval/actors`. `POST /api/orders` accepts `restaurant_id`, `total`, and optional `delivery: { lat, lng }`; send a unique `Idempotency-Key` header. A successful payment webhook marks the order paid, but the restaurant must then move it to `ACCEPTED` and later `READY`.
